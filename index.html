@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      background: #F3F7F4;
+      color: #14261F;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* 상단: 지금 어떤 출석인지 한눈에 (연수생 화면은 항상 초록) */
+    .top { background: #0E5A47; color: #FFFFFF; padding: 28px 22px 64px 22px; }
+    .top-inner { max-width: 480px; margin: 0 auto; }
+    .top-sub { font-size: 14px; font-weight: 500; color: #B8E3D3; margin: 0 0 6px 0; }
+    .top-title { font-size: 30px; font-weight: 900; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+
+    .wrap { max-width: 480px; margin: -40px auto 0 auto; padding: 0 16px 40px 16px; }
+    .panel {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 22px 18px 20px 18px;
+      box-shadow: 0 6px 24px rgba(14, 90, 71, 0.12);
+    }
+    label { display: block; font-size: 15px; font-weight: 700; margin: 0 0 10px 2px; }
+    .field {
+      width: 100%;
+      font-family: inherit;
+      font-size: 22px;
+      font-weight: 500;
+      padding: 16px 16px;
+      border: 2px solid #C9D8D0;
+      border-radius: 14px;
+      background: #FBFDFC;
+      color: #14261F;
+      outline: none;
+    }
+    .field::placeholder { color: #8DA399; font-weight: 400; }
+    .field:focus { border-color: #0E5A47; background: #FFFFFF; box-shadow: 0 0 0 4px rgba(14, 90, 71, 0.14); }
+    .hint { font-size: 14px; color: #5B7268; margin: 10px 2px 0 2px; min-height: 20px; line-height: 1.5; }
+
+    /* 이름 결과 버튼 */
+    #results { margin-top: 12px; }
+    .name-btn {
+      display: block; width: 100%;
+      font-family: inherit;
+      text-align: left;
+      padding: 16px 18px;
+      margin: 0 0 10px 0;
+      border: 2px solid #0E5A47;
+      background: #FFFFFF;
+      border-radius: 14px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .name-btn:active { background: #E3F2EB; }
+    .name-btn:focus { outline: none; box-shadow: 0 0 0 4px rgba(14, 90, 71, 0.2); }
+    .name-btn .nm { font-size: 24px; font-weight: 700; color: #14261F; }
+    .name-btn .go { display: block; clear: both; font-size: 14px; font-weight: 500; color: #5B7268; margin-top: 6px; }
+
+    /* 알약: 급수만 색이 다르고 나머지는 모두 연두 바탕 + 짙은 초록 글씨 */
+    .pills { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 8px 0 0 0; }
+    .pill { font-size: 14px; font-weight: 700; padding: 5px 12px; border-radius: 999px; margin: 0 6px 6px 0; background: #E3F2EB; color: #0E5A47; }
+    .pill.lv1 { background: #FFE8CC; color: #B45309; } /* 1급 주황 */
+    .pill.lv2 { background: #DCEBFA; color: #1F5C99; } /* 2급 파랑 */
+    .pill.lv3 { background: #D6F0DC; color: #166534; } /* 3급 초록 */
+
+    /* 처리 중 / 결과 */
+    #message { display: none; margin-top: 4px; }
+    .state { text-align: center; padding: 26px 12px 14px 12px; }
+    .badge { width: 76px; height: 76px; border-radius: 50%; margin: 0 auto 14px auto; display: block; }
+    .state .who, .state .what { word-break: keep-all; }
+    .state .who { font-size: 28px; font-weight: 900; margin: 0 0 6px 0; letter-spacing: -0.02em; }
+    .state .what { font-size: 17px; font-weight: 500; margin: 0; color: #2F4A40; line-height: 1.5; }
+    .state.ok .who { color: #0E5A47; }
+    .state.warn .who { color: #8A5300; }
+    .state.err .who { color: #A32B2B; }
+    .state.err .what { color: #6B2A2A; }
+    .loader {
+      width: 54px; height: 54px; margin: 0 auto 16px auto;
+      border: 6px solid #E3F2EB; border-top-color: #0E5A47; border-radius: 50%;
+      -webkit-animation: spin 0.9s linear infinite; animation: spin 0.9s linear infinite;
+    }
+    @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .wait-extra { font-size: 14px; color: #5B7268; margin: 12px 4px 0 4px; line-height: 1.5; word-break: keep-all; }
+    .rule-note { font-size: 14px; font-weight: 700; color: #8A5300; background: #FFF6E3; border-radius: 12px;
+                 padding: 10px 12px; margin: 12px 0 0 0; line-height: 1.5; word-break: keep-all; }
+    .off-note { font-size: 15px; font-weight: 700; color: #2F4A40; background: #EEF5F1; border-radius: 12px;
+                padding: 12px 14px; margin: 0 0 14px 0; line-height: 1.55; word-break: keep-all; }
+    .off-note small { display: block; font-weight: 500; color: #5B7268; margin-top: 4px; font-size: 14px; }
+    .rw-actions { margin-top: 18px; }
+    .rw-actions .btn.primary, .rw-actions .btn.ghost { width: 100%; margin: 10px 0 0 0; display: block; -webkit-flex: none; flex: none; }
+    .rw-note { font-size: 15px; color: #5B7268; margin: 14px 4px 0 4px; line-height: 1.5; word-break: keep-all; }
+    .again { font-size: 14px; color: #5B7268; margin: 16px 0 0 0; }
+    .late-chip { display: inline-block; margin: 14px 0 0 0; padding: 8px 14px; border-radius: 999px; background: #EEF2F0; color: #5B7268; font-size: 15px; }
+    .late-chip b { color: #3E5249; font-weight: 600; }
+
+    /* 회차 고르기 (같은 장소에서 두 회차가 동시에 열린 경우) */
+    .pick-btn { display: block; width: 100%; font-family: inherit; text-align: left; padding: 16px 18px; margin: 10px 0 0 0;
+                border: 2px solid #0E5A47; background: #FFFFFF; border-radius: 14px; cursor: pointer; }
+    .pick-btn:active { background: #E3F2EB; }
+    .pick-btn b { display: block; font-size: 21px; font-weight: 900; color: #14261F; }
+    .pick-btn span { display: block; font-size: 14px; color: #5B7268; margin-top: 4px; }
+
+    /* 동명이인 생년월일 확인 */
+    #birthArea { display: none; }
+    .birth-who { font-size: 24px; font-weight: 900; margin: 0 0 4px 0; letter-spacing: -0.02em; }
+    .birth-help { word-break: keep-all; font-size: 15px; color: #5B7268; margin: 8px 0 12px 0; line-height: 1.5; }
+    .birth-err { font-size: 15px; font-weight: 700; color: #8F2323; margin: 10px 2px 0 2px; min-height: 22px; line-height: 1.4; word-break: keep-all; }
+    .dup-list { margin: 10px 0 0 0; }
+    .dup-row { border: 2px solid #E1EBE5; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; background: #FBFDFC; }
+    .dup-row.on { border-color: #0E5A47; background: #FFFFFF; }
+    .dup-row .nm { font-size: 20px; font-weight: 900; }
+
+    .btn { font-family: inherit; font-size: 18px; font-weight: 700; padding: 15px 10px; border-radius: 14px; cursor: pointer; border: 2px solid #0E5A47; }
+    .btn.primary { background: #0E5A47; color: #FFFFFF; }
+    .btn.wide { display: block; width: 100%; margin: 14px 0 0 0; }
+    .btn:disabled { background: #C9D8D0; border-color: #C9D8D0; color: #FFFFFF; cursor: default; }
+    .sign-back { display: block; background: none; border: 0; font-family: inherit; font-size: 15px; color: #5B7268; text-decoration: underline; margin: 14px auto 0 auto; padding: 6px; cursor: pointer; }
+    .guide-icon { display: block; width: 120px; height: 120px; margin: 18px auto 8px auto; }
+    .guide-name { font-size: 26px; font-weight: 900; margin: 0 0 6px 0; color: #14261F; }
+    .guide-copy { margin-top: 14px; }
+    .guide-copy input { width: 100%; font-family: inherit; font-size: 13px; padding: 9px 10px; border: 1px solid #C9D8D0; border-radius: 10px; color: #5B7268; background: #FBFDFC; }
+    .guide-staff { font-size: 15px; font-weight: 700; color: #2F4A40; background: #EEF5F1; border-radius: 12px; padding: 10px 12px; margin: 16px 0 0 0; }
+    @media (prefers-reduced-motion: reduce) { .loader { -webkit-animation: none; animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="top-inner">
+      <p class="top-sub" id="topSub">출석 확인</p>
+      <h1 class="top-title" id="sessionTitle"></h1>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <div id="inputArea" style="display:none">
+        <label for="query">성함</label>
+        <input type="text" class="field" id="query" placeholder="예: 김수진" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <p class="hint" id="hint">성함을 끝까지 입력하면 본인 이름이 나타납니다.</p>
+        <p class="rule-note">100분 이석 시 수료 불가합니다.</p>
+        <div id="results"></div>
+      </div>
+
+      <div id="birthArea">
+        <p class="birth-who" id="birthWho"></p>
+        <p class="birth-help">같은 이름이 여러 명이에요. 본인 확인을 위해 <b>생년월일 8자리</b>를 입력해 주세요.</p>
+        <div class="dup-list" id="dupList"></div>
+        <input type="tel" class="field" id="birthInput" placeholder="예) 19900101" inputmode="numeric" maxlength="8" autocomplete="off">
+        <p class="birth-err" id="birthErr"></p>
+        <button type="button" class="btn primary wide" id="birthSubmit">확인</button>
+        <button type="button" class="sign-back" id="birthBack">이름 다시 입력</button>
+      </div>
+
+      <div id="message"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // ★ 여기에 앱스 스크립트 배포 주소(…/exec)를 붙여 넣으세요 ★
+    //   스프레드시트 메뉴 'QR 출석부 > 웹앱 주소 보기'의 'API_URL' 줄
+    var API_URL = 'https://script.google.com/macros/s/AKfycbx3YDXsO1SuOLD5NZLlv9mHvrm6VCiwXB26JkjvATKmuVxFiJGWY07k71qcMjA998aLPQ/exec';
+    // ============================================================
+
+    var QS = (function() {
+      var o = {};
+      String(location.search || '').replace(/^\?/, '').split('&').forEach(function(p) {
+        if (!p) return;
+        var i = p.indexOf('=');
+        var k = decodeURIComponent((i < 0 ? p : p.slice(0, i)).replace(/\+/g, ' '));
+        o[k] = i < 0 ? '' : decodeURIComponent(p.slice(i + 1).replace(/\+/g, ' '));
+      });
+      return o;
+    })();
+    function normRoomQ(v) { return String(v || '').replace(/\s+/g, '').replace(/호실$|호$/, ''); }
+    var room = normRoomQ(QS.room);
+    var PREVIEW = QS.preview === 'guide' ? 'guide' : '';   // 'guide'면 브라우저 안내 화면 미리 보기
+    var STAFF_REG = QS.staff === '1';                      // 담당자 폰 등록 화면
+    var BASE_URL = location.origin + location.pathname;
+
+    // 앱스 스크립트와 주고받기. 실패하면 onFail
+    function api(fn, args, onOk, onFail) {
+      var done = false;
+      var timer = setTimeout(function() { if (!done) { done = true; onFail(new Error('timeout')); } }, 30000);
+      try {
+        fetch(API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                         body: JSON.stringify({ fn: fn, args: args }) })
+          .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function(v) { if (done) return; done = true; clearTimeout(timer); onOk(v); })
+          .catch(function(e) { if (done) return; done = true; clearTimeout(timer); onFail(e); });
+      } catch (e) { done = true; clearTimeout(timer); onFail(e); }
+    }
+    var CHOICES = [];        // 지금 이 장소에서 열린 회차 (보통 1개) - getView로 받아 옴
+    var ROSTERS = {};        // 차수별 명단 (생년월일은 들어있지 않음)
+    var notice = '';
+
+    var cur = null;          // 고른 회차 { id, name, cohort, ck, leave, kind, level }
+    var roster = [];
+
+    var queryInput = document.getElementById('query');
+    var resultsDiv = document.getElementById('results');
+    var messageDiv = document.getElementById('message');
+    var inputArea = document.getElementById('inputArea');
+    var birthArea = document.getElementById('birthArea');
+    var hintP = document.getElementById('hint');
+    var titleEl = document.getElementById('sessionTitle');
+
+    var HINT_DEFAULT = '성함을 끝까지 입력하면 본인 이름이 나타납니다.';
+    var noMatchTimer = null;
+
+    // ---- 이 브라우저의 번호표 (사람 ↔ 브라우저 고정용, 화면에는 보이지 않음) ----
+    var DEV = { id: '', br: '', ios: false };
+    (function() {
+      function rand() { var c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = ''; for (var i = 0; i < 12; i++) o += c.charAt(Math.floor(Math.random() * c.length)); return o; }
+      try {
+        var v = window.localStorage.getItem('qrDev');
+        if (!v) { v = rand(); window.localStorage.setItem('qrDev', v); }
+        if (window.localStorage.getItem('qrDev') === v) DEV.id = v;   // 저장이 실제로 되는지까지 확인
+      } catch (e) {}
+      var ua = navigator.userAgent || '';
+      DEV.ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var br = '브라우저';
+      if (/KAKAOTALK/i.test(ua)) br = '카카오톡';
+      else if (/NAVER\(inapp|NAVER/i.test(ua)) br = '네이버 앱';
+      else if (/Instagram/i.test(ua)) br = '인스타그램';
+      else if (/FBAN|FBAV/i.test(ua)) br = '페이스북';
+      else if (/\bLine\//i.test(ua)) br = '라인';
+      else if (/Whale/i.test(ua)) br = '웨일';
+      else if (/SamsungBrowser/i.test(ua)) br = '삼성 인터넷';
+      else if (/EdgA|EdgiOS/i.test(ua)) br = '엣지';
+      else if (/FxiOS|Firefox/i.test(ua)) br = '파이어폭스';
+      else if (/GSA\//.test(ua)) br = '구글 앱';
+      else if (/CriOS/.test(ua)) br = '크롬';
+      else if (/Android/i.test(ua) && /; wv\)/.test(ua)) br = '앱 안 브라우저';
+      else if (/Chrome\//.test(ua)) br = '크롬';
+      else if (DEV.ios && /Safari/.test(ua)) br = '사파리';
+      DEV.br = br;
+    })();
+
+    function esc(t) {
+      return String(t).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function lvOf(ck) { var m = /([1-3])급/.exec(String(ck || '')); return m ? m[1] : ''; }
+    function roomText(r) { return /^\d+$/.test(r) ? r + '호' : r; }
+    function leaveCheck() { return !!(cur && cur.leave); }
+
+    function setChoice(c) {
+      cur = c;
+      roster = (ROSTERS[c.ck] || []).map(function(x) { x.ck = c.ck; return x; });
+      titleEl.textContent = c.name;
+      document.getElementById('topSub').textContent = c.cohort + ' · ' + (c.leave ? '퇴장 확인' : '출석 확인') + (room ? ' · ' + roomText(room) : '');
+    }
+
+    // ---- 알약: 급수 · 분임 · 참여분야 · 호실 ----
+    function roomLabel(v) {
+      var items = String(v || '').split(/[,\/;、]+/).map(function(x) { return x.replace(/\s+/g, ''); }).filter(Boolean);
+      return items.filter(function(x) { return x !== '강당'; }).map(function(x) { return /^\d+$/.test(x) ? x + '호' : x; }).join(', ');
+    }
+    function pillsHtml(item) {
+      var h = '';
+      var lv = lvOf(item.ck) || (cur ? cur.level : '');
+      if (lv) h += '<span class="pill lv' + esc(lv) + '">' + esc(lv) + '급</span>';
+      if (item.group) h += '<span class="pill">' + esc(item.group) + '분임</span>';
+      if (item.field) h += '<span class="pill">' + esc(item.field) + '</span>';
+      var r = roomLabel(item.room);
+      if (r) h += '<span class="pill">' + esc(r) + '</span>';
+      return h ? '<div class="pills">' + h + '</div>' : '';
+    }
+
+    // ---- 이름 검색 ----
+    queryInput.addEventListener('input', function() {
+      var q = queryInput.value.replace(/\s+/g, '');
+      if (noMatchTimer) { clearTimeout(noMatchTimer); noMatchTimer = null; }
+      hintP.textContent = HINT_DEFAULT;
+      if (!q) { resultsDiv.innerHTML = ''; return; }
+      // 이름 전체가 정확히 일치할 때만 노출 (동명이인이면 여러 개가 뜸)
+      var matches = roster.filter(function(item) { return item.name === q; }).slice(0, 8);
+      showResults(matches);
+      if (matches.length === 0 && q.length >= 2) {
+        noMatchTimer = setTimeout(function() { hintP.textContent = '일치하는 이름이 없습니다. 철자를 확인해 주세요.'; }, 900);
+      }
+    });
+
+    function showResults(list) {
+      resultsDiv.innerHTML = '';
+      list.forEach(function(item) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'name-btn';
+        btn.innerHTML = '<span class="nm">' + esc(item.name) + '</span>' + pillsHtml(item) +
+          '<span class="go">' + (leaveCheck() ? '본인이 맞으면 눌러서 퇴장하기' : '본인이 맞으면 눌러서 출석하기') + '</span>';
+        btn.onclick = function() {
+          if (roomMismatch(item)) { showRoomBlock(item, roomLabel(item.room)); return; }
+          if (item.dup) { startBirth(item); return; }
+          checkin(item, '');
+        };
+        resultsDiv.appendChild(btn);
+      });
+    }
+
+    function showAlready(item) {
+      queryInput.value = '';
+      showState('warn', INFO_SVG, '이미 출석이 완료된 연수생입니다.', item.name + '님은 이 회차 출석이 이미 기록되어 있어요.', '');
+      reopenSoon(5000);
+    }
+
+    // ---- 다른 호실 안내 (교실 회차만. 강당·컨퍼런스홀 같은 공용 장소 회차는 그 장소 QR로만 열림) ----
+    function normRoom(v) { return String(v || '').replace(/\s+/g, '').replace(/호실$|호$/, ''); }
+    function roomMismatch(item) {
+      if (!cur || cur.kind !== '교실' || !room || !item.room) return false;
+      var rooms = String(item.room).split(/[,\/;、]+/).map(normRoom).filter(function(v) { return v && v !== '강당'; });
+      return rooms.length > 0 && rooms.indexOf(normRoom(room)) === -1;
+    }
+    function backToInput() { hideMessage(); inputArea.style.display = 'block'; queryInput.value = ''; queryInput.focus(); }
+    function showRoomBlock(item, myRoom, msg) {
+      resultsDiv.innerHTML = '';
+      var btn = '<div class="rw-actions"><button type="button" class="btn primary" id="rwBack">확인</button></div>';
+      if (msg && cur && cur.kind !== '교실') {
+        showState('warn', INFO_SVG, '출석 장소가 달라요', msg, btn);
+      } else {
+        showState('warn', INFO_SVG, '배정된 호실이 아니에요', '',
+          '<p class="rw-note">' + esc(item.name) + '님의 배정 호실은 <b>' + esc(myRoom || item.room) + '</b>인데, 지금 스캔한 QR은 <b>' + esc(roomText(room)) + '</b> QR이에요.<br>' +
+          '배정된 호실에서 다시 찍어 주세요. 배정 호실이 잘못 적혀 있다면 <b>담당자에게 말씀해 주세요.</b></p>' + btn);
+      }
+      document.getElementById('rwBack').onclick = backToInput;
+    }
+
+    // ---- 화면 상태 ----
+    var CHECK_SVG = '<svg class="badge" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="#0E5A47"/><path d="M22 39 l11 11 l21 -23" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var INFO_SVG = '<svg class="badge" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="#F2B63C"/><rect x="34" y="20" width="8" height="26" rx="4" fill="#FFFFFF"/><circle cx="38" cy="55" r="5" fill="#FFFFFF"/></svg>';
+    var ERR_SVG = '<svg class="badge" viewBox="0 0 76 76"><circle cx="38" cy="38" r="38" fill="#C94A4A"/><path d="M26 26 l24 24 M50 26 l-24 24" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/></svg>';
+
+    function hideMessage() { messageDiv.style.display = 'none'; messageDiv.innerHTML = ''; }
+    function hideAllPanels() { inputArea.style.display = 'none'; birthArea.style.display = 'none'; }
+    function showState(kind, svg, who, what, extra) {
+      hideAllPanels();
+      messageDiv.style.display = 'block';
+      messageDiv.innerHTML =
+        '<div class="state ' + kind + '">' + svg +
+        '<p class="who">' + esc(who) + '</p>' +
+        '<p class="what">' + esc(what) + '</p>' + (extra || '') +
+        '</div>';
+    }
+
+    // ---- 동명이인 생년월일 확인 ----
+    var birthItem = null;
+    var birthInput = document.getElementById('birthInput');
+    var birthErr = document.getElementById('birthErr');
+
+    function startBirth(item) {
+      birthItem = item;
+      resultsDiv.innerHTML = '';
+      hideAllPanels();
+      birthArea.style.display = 'block';
+      document.getElementById('birthWho').textContent = item.name + '님';
+      document.getElementById('dupList').innerHTML =
+        '<div class="dup-row on"><span class="nm">' + esc(item.name) + '</span>' + pillsHtml(item) + '</div>';
+      birthInput.value = '';
+      birthErr.textContent = '';
+      birthInput.focus();
+    }
+    birthInput.addEventListener('input', function() {
+      birthInput.value = birthInput.value.replace(/\D/g, '').slice(0, 8);
+      birthErr.textContent = '';
+    });
+    birthInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); submitBirth(); }
+    });
+    document.getElementById('birthSubmit').onclick = submitBirth;
+    document.getElementById('birthBack').onclick = function() {
+      birthArea.style.display = 'none';
+      inputArea.style.display = 'block';
+      queryInput.value = '';
+      queryInput.focus();
+    };
+    function submitBirth() {
+      var b = birthInput.value.replace(/\D/g, '');
+      if (b.length !== 8) { birthErr.textContent = '생년월일 8자리를 입력해 주세요. (예: 19900101)'; return; }
+      var btn = document.getElementById('birthSubmit');
+      btn.disabled = true; btn.textContent = '확인 중…';
+      api('verifyBirth', [birthItem.name, birthItem.group, b, birthItem.ck],
+        function(res) {
+          btn.disabled = false; btn.textContent = '확인';
+          if (res && res.ok) { birthArea.style.display = 'none'; checkin(birthItem, b); }
+          else { birthErr.textContent = (res && res.message) || '확인하지 못했어요. 담당자에게 문의해 주세요.'; }
+        },
+        function() {
+          btn.disabled = false; btn.textContent = '확인';
+          birthErr.textContent = '확인하지 못했어요. 잠시 후 다시 눌러 주세요.';
+        });
+    }
+
+    // ---- 출석 기록 (혼잡해도 실패 화면 없이 성공할 때까지 자동 재시도) ----
+    var WAIT_TEXT = '접속이 몰려 순서대로 처리 중이에요.<br>이 화면을 닫지 말고 잠시만 기다려 주세요.<br>자동으로 완료됩니다.';
+    var pressedAt = 0;
+
+    function showWaiting(longWait) {
+      messageDiv.style.display = 'block';
+      messageDiv.innerHTML =
+        '<div class="state"><div class="loader"></div>' +
+        '<p class="who" style="font-size:22px">순서대로 처리 중이에요</p>' +
+        '<p class="what">' + WAIT_TEXT + '</p>' +
+        (longWait ? '<p class="wait-extra">계속 처리 중이에요. 오래 걸리면 담당자에게 알려 주세요.</p>' : '') +
+        '</div>';
+    }
+
+    function checkin(item, birth, attempt) {
+      attempt = attempt || 0;
+      if (attempt === 0) {
+        pressedAt = new Date().getTime();   // 누른 시각 (출석 시각은 이 시각 기준)
+        resultsDiv.innerHTML = '';
+        queryInput.value = '';
+        hintP.textContent = HINT_DEFAULT;
+        hideAllPanels();
+        messageDiv.style.display = 'block';
+        messageDiv.innerHTML = '<div class="state"><div class="loader"></div><p class="what">' +
+          (leaveCheck() ? '퇴장을 기록하고 있어요' : '출석을 기록하고 있어요') + '</p></div>';
+      }
+      var waitedSec = Math.round((new Date().getTime() - pressedAt) / 1000);
+      function retry() {
+        var base = Math.min(10000, 2000 + attempt * 1500); // 2~4초에서 시작해 최대 10초. 사람마다 다르게 해서 다시 몰리지 않게 함
+        showWaiting(waitedSec > 120);
+        setTimeout(function() { checkin(item, birth, attempt + 1); }, base + Math.random() * 2000);
+      }
+      api('recordCheckin', [item.name, item.group, cur.id, room, birth || '', waitedSec, DEV],
+        function(res) {
+          if (!res) { retry(); return; }
+          if (res.code === 'BUSY' || res.code === 'ERROR') { retry(); return; }
+          if (res.code === 'ROOM') { showRoomBlock(item, res.myRoom, res.message); return; }
+          if (res.code === 'DEVICE') { showState('warn', INFO_SVG, '이 휴대폰으로는 출석할 수 없어요', '담당자에게 문의해 주세요.', ''); reopenSoon(6000); return; }
+          if (res.code === 'OTHER_BROWSER') { showState('warn', INFO_SVG, '처음 출석한 방법이 아니에요', res.message, '<p class="again">휴대폰 고장 등으로 어렵다면 담당자에게 말씀해 주세요.</p>'); reopenSoon(7000); return; }
+          if (res.code === 'NOSTORE') { showGuide(); return; }
+          // 이미 출석한 사람: 처음 시도라면 막고, 재시도 중이라면(앞선 시도가 실제로는 기록된 경우) 완료로 보여줌
+          if (res.code === 'ALREADY') {
+            if (attempt > 0) renderResult({ ok: true, name: res.name, sessionName: res.sessionName });
+            else showAlready(item);
+            return;
+          }
+          renderResult(res);
+        },
+        function() { retry(); }); // 네트워크가 끊겨도 실패 화면 대신 대기 화면
+    }
+
+    function doneText(res) {
+      var n = String(res.sessionName || '').replace(/\s*(출석|퇴장)$/, '');
+      return (n ? n + ' ' : '') + (leaveCheck() ? '퇴장 확인 완료' : '출석 완료');
+    }
+    // 기준 9:30 · 출석 9:45 · 지각 15분 (시작·중간 회차만, 종료 회차는 표시 없음)
+    function lateChip(li) {
+      if (!li) return '';
+      var tail = li.late > 0 ? '<b>지각 ' + li.late + '분</b>' : '<b>정시 출석</b>';
+      return '<p class="late-chip">기준 ' + esc(li.base) + ' · 출석 ' + esc(li.at) + ' · ' + tail + '</p>';
+    }
+    function renderResult(res) {
+      if (!res.ok) showState('err', ERR_SVG, (leaveCheck() ? '퇴장을 기록하지 못했어요' : '출석하지 못했어요'), res.message || '담당자에게 문의해 주세요.', '');
+      else showState('ok', CHECK_SVG, res.name + '님', doneText(res), lateChip(res.lateInfo));
+      reopenSoon(res.ok && res.lateInfo ? 5000 : 4000);
+    }
+    function reopenSoon(delay) {
+      setTimeout(function() {
+        hideMessage();
+        inputArea.style.display = 'block';
+        queryInput.focus();
+      }, delay || 4000);
+    }
+
+    // =================== 시작 화면 ===================
+    function showChoiceScreen() {
+      titleEl.textContent = '회차 고르기';
+      document.getElementById('topSub').textContent = '출석 확인' + (room ? ' · ' + roomText(room) : '');
+      hideAllPanels();
+      messageDiv.style.display = 'block';
+      var h = '<div class="state" style="text-align:left;padding:4px 0 4px 0"><p class="who" style="font-size:22px">어느 출석인가요?</p>' +
+              '<p class="what" style="font-size:15px">지금 이 장소에서 두 회차가 열려 있어요. 본인 차수를 골라 주세요.</p>';
+      CHOICES.forEach(function(c, i) {
+        h += '<button type="button" class="pick-btn" data-i="' + i + '"><b>' + esc(c.cohort) + '</b><span>' + esc(c.name) + ' · ' + (c.leave ? '퇴장' : '출석') + '</span></button>';
+      });
+      messageDiv.innerHTML = h + '</div>';
+      Array.prototype.forEach.call(messageDiv.querySelectorAll('.pick-btn'), function(b) {
+        b.onclick = function() { setChoice(CHOICES[Number(b.getAttribute('data-i'))]); hideMessage(); inputArea.style.display = 'block'; queryInput.focus(); };
+      });
+    }
+    function showNoticeScreen() {
+      titleEl.textContent = '출석 시간 확인';
+      document.getElementById('topSub').textContent = '출석 확인' + (room ? ' · ' + roomText(room) : '');
+      showState('warn', INFO_SVG, '출석 시간이 아니에요', notice || '출석 QR 코드를 스캔해서 접속해 주세요.', '<p class="again">출석 시간이 되면 QR을 다시 스캔해 주세요.</p>');
+    }
+
+    // ---- 번호표를 저장하지 못하는 브라우저: 크롬(갤럭시)·사파리(아이폰)로 열도록 안내 ----
+    var ICON_CHROME = 'data:image/png;base64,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';
+    var ICON_SAFARI = 'data:image/png;base64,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';
+    function showGuide() {
+      var ios = DEV.ios;
+      var url = (BASE_URL || '') + (room ? '?room=' + encodeURIComponent(room) : '');
+      titleEl.textContent = '다른 앱으로 열어 주세요';
+      document.getElementById('topSub').textContent = '출석 확인' + (room ? ' · ' + roomText(room) : '');
+      hideAllPanels();
+      messageDiv.style.display = 'block';
+      messageDiv.innerHTML =
+        '<div class="state warn"><p class="who" style="font-size:24px">이 앱에서는 출석할 수 없어요</p>' +
+        '<p class="what">아래 앱을 눌러서 열어 주세요.</p>' +
+        '<img class="guide-icon" alt="" src="' + (ios ? ICON_SAFARI : ICON_CHROME) + '">' +
+        '<p class="guide-name">' + (ios ? '사파리 (Safari)' : '크롬 (Chrome)') + '</p>' +
+        '<p class="what">휴대폰 홈 화면에서 이 앱을 찾아 눌러 주세요.</p>' +
+        (url ? '<div class="guide-copy"><input readonly id="guideUrl" value="' + esc(url) + '"><button type="button" class="btn primary wide" id="guideCopy">주소 복사</button>' +
+               '<p class="again">복사한 주소를 ' + (ios ? '사파리' : '크롬') + ' 주소창에 붙여넣어 주세요.</p></div>' : '') +
+        '<p class="guide-staff">이 화면을 담당자에게 보여 주셔도 돼요.</p></div>';
+      var cp = document.getElementById('guideCopy');
+      if (cp) cp.onclick = function() {
+        var inp = document.getElementById('guideUrl');
+        inp.select(); inp.setSelectionRange(0, 9999);
+        var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        cp.textContent = ok ? '복사됨 ✓' : '주소를 길게 눌러 복사해 주세요';
+        setTimeout(function() { cp.textContent = '주소 복사'; }, 2000);
+      };
+    }
+
+    // ---- 첫 화면: '불러오는 중'을 바로 보여 주고, 회차·명단은 따로 받아 옴 (못 받으면 자동 재시도) ----
+    var loadStart = 0, slowShown = false;
+    function showLoading() {
+      titleEl.textContent = '불러오는 중';
+      hideAllPanels();
+      messageDiv.style.display = 'block';
+      messageDiv.innerHTML = '<div class="state"><div class="loader"></div><p class="what" id="loadText">출석 화면을 불러오고 있어요</p><div id="slowBox"></div></div>';
+    }
+    function showSlow() {
+      if (slowShown) return;
+      slowShown = true;
+      var box = document.getElementById('slowBox');
+      if (!box) return;
+      box.innerHTML = '<p class="wait-extra">연결이 느려요. 잠시 후 다시 불러올게요.</p><button type="button" class="btn primary wide" id="reloadBtn">다시 불러오기</button>';
+      document.getElementById('reloadBtn').onclick = function() { slowShown = false; loadStart = new Date().getTime(); showLoading(); loadView(0); };
+    }
+    function loadView(attempt) {
+      if (attempt === 0 && !loadStart) loadStart = new Date().getTime();
+      var tried = false;
+      function again() {
+        if (tried) return; tried = true;
+        if (new Date().getTime() - loadStart > 10000) showSlow();
+        setTimeout(function() { loadView(attempt + 1); }, Math.min(6000, 2000 + attempt * 1000) + Math.random() * 1000);
+      }
+      api('getView', [room],
+        function(v) {
+          if (!v) { again(); return; }
+          if (!v.ok) { showSheetError(v.message); return; }
+          applyView(v);
+        },
+        again);
+    }
+    function showSheetError(msg) {
+      titleEl.textContent = '출석 확인';
+      showState('err', ERR_SVG, '출석 화면을 열지 못했어요', msg || '담당자에게 문의해 주세요.', '<p class="guide-staff">이 화면을 담당자에게 보여 주세요.</p>');
+    }
+    function applyView(v) {
+      CHOICES = v.choices || [];
+      ROSTERS = v.rosters || {};
+      notice = v.notice || '';
+      hideMessage();
+      if (CHOICES.length === 1) { setChoice(CHOICES[0]); inputArea.style.display = 'block'; }
+      else if (CHOICES.length > 1) showChoiceScreen();
+      else showNoticeScreen();   // 출석 시간이 아니면 안내만 (이름 검색 없음)
+    }
+
+    // ---- 담당자 폰 등록 (…/?staff=1): 이 브라우저로는 여러 명 대신 출석 가능 ----
+    function showStaffReg() {
+      titleEl.textContent = '담당자 폰 등록';
+      document.getElementById('topSub').textContent = '출석 확인';
+      hideAllPanels();
+      messageDiv.style.display = 'block';
+      messageDiv.innerHTML = '<div class="state" style="text-align:left;padding:4px 0">' +
+        '<p class="who" style="font-size:22px">이 폰을 담당자 폰으로 등록해요</p>' +
+        '<p class="what" style="font-size:15px">등록하면 이 브라우저로 연수생을 대신 출석시킬 수 있어요. 연수생 폰에서는 하지 마세요.</p>' +
+        '<input type="password" class="field" id="regPin" inputmode="numeric" placeholder="담당자 암호" autocomplete="off" style="margin-top:16px">' +
+        '<p class="birth-err" id="regErr"></p>' +
+        '<button type="button" class="btn primary wide" id="regBtn">등록하기</button></div>';
+      var btn = document.getElementById('regBtn'), err = document.getElementById('regErr');
+      btn.onclick = function() {
+        var pin = document.getElementById('regPin').value.trim();
+        if (!pin) { err.textContent = '암호를 입력해 주세요.'; return; }
+        if (!DEV.id) { err.textContent = '이 브라우저는 등록할 수 없어요. 크롬이나 사파리로 열어 주세요.'; return; }
+        btn.disabled = true; btn.textContent = '등록 중…';
+        api('registerStaff', [pin, DEV.id], function(res) {
+          btn.disabled = false; btn.textContent = '등록하기';
+          if (res && res.ok) showState('ok', CHECK_SVG, '등록했어요', '이제 이 브라우저(' + DEV.br + ')로 출석 QR을 열면 대신 출석시킬 수 있어요.', '');
+          else err.textContent = (res && res.message) || '등록하지 못했어요.';
+        }, function() { btn.disabled = false; btn.textContent = '등록하기'; err.textContent = '연결이 안 돼요. 잠시 후 다시 눌러 주세요.'; });
+      };
+    }
+
+    if (STAFF_REG) showStaffReg();
+    else if (PREVIEW === 'guide') showGuide();
+    else if (!DEV.id) showGuide();                 // 이 브라우저는 번호표를 저장하지 못함
+    else if (!room) { titleEl.textContent = '출석 확인'; showState('warn', INFO_SVG, '출석 QR을 찍어 주세요', '강당이나 호실에 붙은 출석 QR을 찍어서 들어와 주세요.', ''); }
+    else { showLoading(); loadView(0); }
+  </script>
+</body>
+</html>
