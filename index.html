@@ -253,6 +253,8 @@
       if (DEV.chrome) DEV.br = '크롬';
     })();
 
+    var privReady = false, privWaiters = [];
+    function whenPrivReady(f) { if (privReady) f(); else privWaiters.push(f); }
     // 시크릿 탭 감지 (확실할 때만 true. 모르면 false = 막지 않음)
     function detectPrivate(cb) {
       var done = false;
@@ -334,9 +336,12 @@
         btn.innerHTML = '<span class="nm">' + esc(item.name) + '</span>' + pillsHtml(item) +
           '<span class="go">' + (leaveCheck() ? '본인이 맞으면 눌러서 퇴장하기' : '본인이 맞으면 눌러서 출석하기') + '</span>';
         btn.onclick = function() {
-          if (roomMismatch(item)) { showRoomBlock(item, roomLabel(item.room)); return; }
-          if (item.dup) { startBirth(item); return; }
-          checkin(item, '');
+          whenPrivReady(function() {
+            if (DEV.priv) { showPrivate(); return; }
+            if (roomMismatch(item)) { showRoomBlock(item, roomLabel(item.room)); return; }
+            if (item.dup) { startBirth(item); return; }
+            checkin(item, '');
+          });
         };
         resultsDiv.appendChild(btn);
       });
@@ -533,16 +538,30 @@
 
     // ---- 번호표를 저장하지 못하는 브라우저: 크롬(갤럭시)·사파리(아이폰)로 열도록 안내 ----
     var ICON_CHROME = 'data:image/png;base64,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';
+    // 지금 화면 주소 (QR 주소 그대로)
+    function pageUrl() {
+      if (STAFF_REG) return (BASE_URL || '') + '?staff=1';
+      return (BASE_URL || '') + (room ? '?room=' + encodeURIComponent(room) : '');
+    }
+    // 안드로이드 폰 + 갤럭시탭(컴퓨터 화면 모드라 'Android' 표시가 없을 수 있음)
+    function isAndroid() {
+      var ua = navigator.userAgent || '';
+      return /Android/i.test(ua) || (!DEV.ios && /Linux/i.test(ua) && !/CrOS/i.test(ua) && (navigator.maxTouchPoints || 0) > 0);
+    }
+    function isKakao() { return /KAKAOTALK/i.test(navigator.userAgent || ''); }
+    // [크롬으로 열기] 주소. 카톡 안 창은 먼저 카톡 밖(기본 브라우저)으로 빼냄
     function chromeLink() {
-      var u = (BASE_URL || '') + (room ? '?room=' + encodeURIComponent(room) : '') ;
-      if (STAFF_REG) u = (BASE_URL || '') + '?staff=1';
+      var u = pageUrl();
+      if (!u) return '';
+      if (isKakao()) return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u);
       var rest = u.replace(/^https?:\/\//, '');
       if (DEV.ios) return 'googlechromes://' + rest;
-      if (/Android/i.test(navigator.userAgent || '')) return 'intent://' + rest + '#Intent;scheme=https;package=com.android.chrome;end';
+      if (isAndroid()) return 'intent://' + rest + '#Intent;scheme=https;package=com.android.chrome;end';
       return '';
     }
+    function showUrl(u) { try { return decodeURI(u); } catch (e) { return u; } }   // 화면에는 '강당'처럼 한글로
     function showGuide() {
-      var link = chromeLink();
+      var link = chromeLink(), url = pageUrl();
       titleEl.textContent = '크롬으로 열어 주세요';
       document.getElementById('topSub').textContent = '출석 확인' + (room ? ' · ' + roomText(room) : '');
       hideAllPanels();
@@ -552,8 +571,30 @@
         '<p class="what">크롬으로 접속해 주세요.</p>' +
         '<img class="guide-icon" alt="" src="' + ICON_CHROME + '">' +
         '<p class="guide-name">크롬 (Chrome)</p>' +
-        (link ? '<a class="btn primary wide" style="text-decoration:none;text-align:center" href="' + esc(link) + '">크롬으로 열기</a>' : '') +
+        (link ? '<a class="btn primary wide" style="display:block;text-decoration:none;text-align:center" href="' + esc(link) + '">' +
+                (isKakao() ? '카카오톡 밖에서 열기' : '크롬으로 열기') + '</a>' : '') +
+        (url ? '<div class="guide-copy"><input readonly id="guideUrl" value="' + esc(showUrl(url)) + '">' +
+               '<button type="button" class="btn primary wide" id="guideCopy" style="background:#FFFFFF;color:#0E5A47">주소 복사</button>' +
+               '<p class="again" id="guideHow">크롬 앱을 열고 주소창에 붙여 넣어 주세요.</p></div>' : '') +
         '</div>';
+      var cp = document.getElementById('guideCopy');
+      if (cp) cp.onclick = function() {
+        var inp = document.getElementById('guideUrl');
+        function done(ok) {
+          cp.textContent = ok ? '복사됨 ✓' : '주소 복사';
+          if (!ok) document.getElementById('guideHow').textContent = '위 주소 칸을 길게 눌러 복사한 뒤, 크롬 앱 주소창에 붙여 넣어 주세요.';
+          if (ok) setTimeout(function() { cp.textContent = '주소 복사'; }, 2000);
+        }
+        function legacy() {
+          var ok = false;
+          try { inp.focus(); inp.select(); inp.setSelectionRange(0, 9999); ok = document.execCommand('copy'); } catch (e) {}
+          done(ok);
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function() { done(true); }, legacy);
+          else legacy();
+        } catch (e) { legacy(); }
+      };
     }
     function showPrivate() {
       titleEl.textContent = '일반 탭으로 열어 주세요';
@@ -588,8 +629,10 @@
       api('getView', [room],
         function(v) {
           if (!v) { again(); return; }
-          if (!v.ok) { showSheetError(v.message); return; }
-          applyView(v);
+          if (!v.ok) { if (!shownFromCache) showSheetError(v.message); return; }
+          saveViewCache(v);
+          if (DEV.priv) return;
+          if (shownFromCache) refreshQuietly(v); else applyView(v);
         },
         again);
     }
@@ -597,6 +640,31 @@
       titleEl.textContent = '출석 확인';
       showState('err', ERR_SVG, '출석 화면을 열지 못했어요', msg || '담당자에게 문의해 주세요.', '<p class="guide-staff">이 화면을 담당자에게 보여 주세요.</p>');
     }
+    // ---- C. 같은 폰·같은 장소: 기억해 둔 화면을 바로 띄우고, 뒤에서 새로 받아 옴 ----
+    var shownFromCache = false;
+    var VIEW_KEY = 'qrView_' + room;
+    function saveViewCache(v) {
+      try { if (v && v.ok && v.validUntil) localStorage.setItem(VIEW_KEY, JSON.stringify({ at: new Date().getTime(), v: v })); } catch (e) {}
+    }
+    function readViewCache() {
+      try {
+        var c = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null');
+        var now = new Date().getTime();
+        if (c && c.v && c.v.validUntil && now < c.v.validUntil && now - c.at < 30 * 60000) return c.v;   // 회차가 바뀌기 전, 30분 이내만
+      } catch (e) {}
+      return null;
+    }
+    function refreshQuietly(v) {
+      var oldIds = CHOICES.map(function(c) { return c.id; }).join(',');
+      var newIds = (v.choices || []).map(function(c) { return c.id; }).join(',');
+      var busy = messageDiv.style.display === 'block' && !/state warn/.test(messageDiv.innerHTML) || queryInput.value || birthArea.style.display === 'block';
+      if (oldIds !== newIds && !busy) { applyView(v); return; }
+      // 같은 회차면 명단만 조용히 최신으로
+      ROSTERS = v.rosters || ROSTERS;
+      CHOICES = v.choices || CHOICES;
+      if (cur && ROSTERS[cur.ck]) roster = ROSTERS[cur.ck].map(function(x) { x.ck = cur.ck; return x; });
+    }
+
     function applyView(v) {
       CHOICES = v.choices || [];
       ROSTERS = v.rosters || {};
@@ -624,6 +692,7 @@
         var pin = document.getElementById('regPin').value.trim();
         if (!pin) { err.textContent = '암호를 입력해 주세요.'; return; }
 
+        if (!privReady || DEV.priv) { if (DEV.priv) showPrivate(); else err.textContent = '잠시 후 다시 눌러 주세요.'; return; }
         btn.disabled = true; btn.textContent = '등록 중…';
         api('registerStaff', [pin, DEV], function(res) {
           btn.disabled = false; btn.textContent = '등록하기';
@@ -636,14 +705,24 @@
     function start() {
       if (STAFF_REG) showStaffReg();
       else if (!room) { titleEl.textContent = '출석 확인'; showState('warn', INFO_SVG, '출석 QR을 찍어 주세요', '강당이나 호실에 붙은 출석 QR을 찍어서 들어와 주세요.', ''); }
-      else { showLoading(); loadView(0); }
+      else {
+        var cached = readViewCache();
+        if (cached) { shownFromCache = true; applyView(cached); }
+        else showLoading();
+        loadView(0);
+      }
     }
     if (PREVIEW === 'guide') showGuide();
     else if (PREVIEW === 'private') showPrivate();
     else if (!DEV.chrome) showGuide();             // 크롬이 아니면 크롬 안내
     else {
-      titleEl.textContent = '불러오는 중';
-      detectPrivate(function(p) { DEV.priv = p; if (p) showPrivate(); else start(); });
+      // B. 시크릿 확인과 화면 불러오기를 동시에
+      detectPrivate(function(p) {
+        DEV.priv = p; privReady = true;
+        if (p) showPrivate();
+        var q = privWaiters; privWaiters = []; q.forEach(function(f) { f(); });
+      });
+      start();
     }
   </script>
 </body>
